@@ -330,7 +330,7 @@ def delta_of_pair(ad: N.Adapter, weights: Mapping[str, Any], shape: N.ModelShape
     只取它自己声明挂的模块。两个覆盖率不同的适配器（``qv`` 与 ``all``）
     因此会在不同的坐标集合上被比较 —— 见 :func:`cosine_and_sign` 的说明。
     """
-    base = N.param_shapes_of(dict(weights))
+    base = N.param_shapes_of(weights)
     out: dict[str, list[list[float]]] = {}
     for full in N.expand_targets(base, ad.targets):
         out[full] = ad.delta(full, base[full])
