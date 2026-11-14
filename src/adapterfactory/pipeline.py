@@ -262,6 +262,8 @@ def run_pipeline(
     # ---- 基座 ----
     base_adj = E.measure(P.realize_base(weights, shape), eval_sets, shape, caps)
     base_macs = E.macs_of(P.realize_base(weights, shape), mac_ids, shape)
+    # 基座成绩在整个 276 条循环里是常数：只取一次，别在每条组合里重建。
+    base_acc = {c: base_adj.acc(c) for c in caps}
 
     # ---- 第一遍：实例化 + 评测，**全部存下来** ----
     # 两遍而不是一遍：``merge_loss`` 需要同一个子集的 ``stack`` 结果，
@@ -354,8 +356,7 @@ def run_pipeline(
             artifacts[plan.cid] = art
 
         metrics: dict[str, CapabilityMetric] = {}
-        base_acc = {c: base_adj.acc(c) for c in caps}
-        gain_of = {c: (a.acc(c) - base_adj.acc(c)) for c in caps}
+        gain_of = {c: (a.acc(c) - base_acc[c]) for c in caps}
         for cap in caps:
             m = a.measures.get(cap)
             if m is None:
@@ -523,7 +524,7 @@ def run_pipeline(
         result=result,
         src_dir=Path(__file__).resolve().parent,
         cfg=conf,
-        base_acc={c: base_adj.acc(c) for c in caps},
+        base_acc=base_acc,
         baselines=ctx["baselines"],
         roundtrip=roundtrip,
     )
