@@ -241,7 +241,7 @@ def _exact_match(logits: Sequence[Sequence[float]], ex: D.Example) -> bool:
         raise ValueError("样本没有回答位：评测无从下手")
     for t in D.content_positions(ex):
         row = logits[t]
-        best = max(range(len(row)), key=row.__getitem__)
+        best = row.index(max(row))
         if best != ex.targets[t]:
             return False
     return True
