@@ -414,8 +414,12 @@ def run_pipeline(
     # ---- 冲突：两两，固定用 stack ----
     threshold = 1.0 / float(conf["data"]["n_eval"])
     solo = {lab: adj[P.cid_of("stack", (lab,))] for lab in labels}
-    combos = {P.cid_of("stack", (a, b)): adj[P.cid_of("stack", (a, b))]
-              for i, a in enumerate(labels) for b in labels[i + 1:]}
+    combos: dict[str, E.Adjudication] = {}
+    for i, a in enumerate(labels):
+        for b in labels[i + 1 :]:
+            # cid_of 要排序、序列化并做一次 SHA-256；每个组合只该算一次。
+            cid = P.cid_of("stack", (a, b))
+            combos[cid] = adj[cid]
     conflicts, preds = K.all_pairs(
         reg.records,
         solo,
