@@ -211,14 +211,15 @@ def measure(
         agg = D.mean_accuracy(logits_list, probes)
         hits = tuple(_exact_match(lg, ex) for lg, ex in zip(logits_list, probes))
         n = len(probes)
+        n_exact = sum(1 for h in hits if h)
         adj.measures[cap] = Measure(
             capability=cap,
             n_eval=n,
             n_correct=int(round(agg["acc"] * agg["n_positions"])),
             n_positions=int(agg["n_positions"]),
             acc=float(agg["acc"]),
-            n_exact=sum(1 for h in hits if h),
-            exact=sum(1 for h in hits if h) / float(n),
+            n_exact=n_exact,
+            exact=n_exact / float(n),
             eos_acc=float(agg["eos_acc"]),
             hits=hits,
         )
