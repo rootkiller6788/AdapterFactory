@@ -1133,10 +1133,12 @@ class Adapter:
             raise ValueError(f"{name}: A 的形状与基座对不上（期望 [{rank}, {out_dim}]）")
         s = self.scale
         # delta[i][j] = s · Σ_r B[i][r] · A[r][j]
+        # A 的列只取一次：内层对每个 i 都重建一遍是 O(in_dim·out_dim·rank) 的构造。
+        cols = [[A[r][j] for r in range(rank)] for j in range(out_dim)]
         out: list[list[float]] = []
         for i in range(in_dim):
             bi = B[i]
-            row = [_dot(bi, [A[r][j] for r in range(rank)]) * s for j in range(out_dim)]
+            row = [_dot(bi, col) * s for col in cols]
             out.append(row)
         return out
 
