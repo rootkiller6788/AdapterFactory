@@ -569,13 +569,13 @@ def token_accuracy(logits: Sequence[Sequence[float]], ex: Example) -> tuple[floa
     hit = 0
     for t in pos:
         row = logits[t]
-        best = max(range(len(row)), key=row.__getitem__)
+        best = row.index(max(row))
         if best == ex.targets[t]:
             hit += 1
     eos_hit = 0.0
     if ex.eos_t >= 0 and ex.eos_t < len(logits):
         row = logits[ex.eos_t]
-        best = max(range(len(row)), key=row.__getitem__)
+        best = row.index(max(row))
         eos_hit = 1.0 if best == ex.targets[ex.eos_t] else 0.0
     n = len(pos)
     return (hit / n if n else 0.0), eos_hit, n
