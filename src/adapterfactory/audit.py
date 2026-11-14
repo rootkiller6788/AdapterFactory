@@ -36,6 +36,7 @@ from __future__ import annotations
 import ast
 import io
 import tokenize
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -384,7 +385,7 @@ def checks(
 
     # ④ ``cid`` 唯一 + 成员已排序
     cids = [r.cid for r in result.runs]
-    dup = sorted({c for c in cids if cids.count(c) > 1})
+    dup = sorted(c for c, n in Counter(cids).items() if n > 1)
     unsorted = [r.cid for r in result.runs if list(r.members) != sorted(r.members)]
     out.append(
         CheckResult(
