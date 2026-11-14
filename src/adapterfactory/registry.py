@@ -106,11 +106,7 @@ class Registry:
         return self._by_label[label]
 
     def capabilities(self) -> list[str]:
-        seen: list[str] = []
-        for r in self.records:
-            if r.capability not in seen:
-                seen.append(r.capability)
-        return seen
+        return list(dict.fromkeys(r.capability for r in self.records))
 
     def by_capability(self, capability: str) -> list[Any]:
         return [r for r in self.records if r.capability == capability]
