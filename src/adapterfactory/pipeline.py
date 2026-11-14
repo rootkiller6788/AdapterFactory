@@ -293,6 +293,8 @@ def run_pipeline(
 
     runs: list[CompositionRun] = []
     artifacts: dict[str, ArtifactRef] = {}
+    # stack 与 merge 是同一个成员子集，改动元素数只取决于成员集合：每个子集算一次。
+    n_changed_by_members: dict[tuple[str, ...], int] = {}
     target = Path(out) if out is not None else out_dir_of(root)
     cdir = compositions_dir(target)
     if export:
@@ -309,10 +311,13 @@ def run_pipeline(
         if plan.method == "route":
             n_changed = 0  # route 不动基座一个数 —— 这正是它多花 MACs 换来的
         else:
-            touched = {t for m in plan.members for t in reg.record(m).targets}
-            n_changed = sum(
-                N._numel(base_shapes[full]) for full in N.expand_targets(base_shapes, sorted(touched))
-            )
+            n_changed = n_changed_by_members.get(plan.members)
+            if n_changed is None:
+                touched = {t for m in plan.members for t in reg.record(m).targets}
+                n_changed = sum(
+                    N._numel(base_shapes[full]) for full in N.expand_targets(base_shapes, sorted(touched))
+                )
+                n_changed_by_members[plan.members] = n_changed
 
         m_loss: float | None = None
         if plan.method == "merge":
