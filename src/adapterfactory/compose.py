@@ -380,15 +380,16 @@ def cosine_and_sign(
             if len(ra) != len(rb):
                 raise ValueError(f"{k}: 两个 delta 行宽不同")
             for x, y in zip(ra, rb):
-                dot += x * y
+                xy = x * y
+                dot += xy
                 na += x * x
                 nb += y * y
                 # 严格大于 0 才算「同号」。0 参与计数会让「一方恰好是 0」
                 # 这种退化情形被算成一致，而 delta 恰好为 0 的坐标是常见的
                 # （B 初始化为 0 的适配器、被裁剪到 0 的坐标）。
-                if x * y > 0.0:
+                if xy > 0.0:
                     same += 1
-                elif x * y < 0.0:
+                elif xy < 0.0:
                     pass
                 else:
                     continue
