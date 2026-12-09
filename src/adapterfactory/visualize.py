@@ -323,7 +323,9 @@ def _method_bars(result: PipelineResult, caps: Sequence[str], *, w: int = 700, h
     methods = [m for m in ("stack", "merge", "route") if any(m in v for v in by.values())]
 
     pad_l, pad_b, pad_t = 52, 76, 16
-    vals = [r.mean_gain(caps) for v in by.values() for r in v.values()]
+    # 同一个组合的平均增益在坐标轴定界与画柱时各要一次：先算一遍。
+    gain_of = {(key, m): r.mean_gain(caps) for key, v in by.items() for m, r in v.items()}
+    vals = list(gain_of.values())
     lo = min([0.0] + [v for v in vals if v is not None])
     hi = max([0.0] + [v for v in vals if v is not None])
     if hi == lo:
@@ -341,7 +343,7 @@ def _method_bars(result: PipelineResult, caps: Sequence[str], *, w: int = 700, h
             r = by[key].get(m)
             if r is None:
                 continue
-            g = r.mean_gain(caps)
+            g = gain_of[(key, m)]
             if g is None:
                 continue
             y0, y1 = sy(0), sy(g)
