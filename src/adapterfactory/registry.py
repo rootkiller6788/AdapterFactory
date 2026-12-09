@@ -65,14 +65,22 @@ def expected_labels(capabilities: Sequence[str]) -> list[str]:
     return [f"{c}-{v}" for c in capabilities for v in VARIANTS]
 
 
-def n_base_params_touched(shape: N.ModelShape, targets: Sequence[str]) -> int:
+def n_base_params_touched(
+    shape: N.ModelShape,
+    targets: Sequence[str],
+    *,
+    base: Mapping[str, tuple[int, ...]] | None = None,
+) -> int:
     """一个 Adapter 改动了基座里多少个参数元素。
 
     这是 ``parameter_cost`` 的分子。**它与 Adapter 自己的参数量是两个不同的量**，
     而两者常常被混为一谈：``qv`` 的适配器有 768 个参数，但它改动了
     ``2 层 × 2 模块 × 24×24 = 2304`` 个基座元素 —— 后者才是「部署时要重算多少」。
+
+    ``base`` 允许调用方传入已算好的形状表：载入 zoo 时 8 个 Adapter 共用同一份，
+    不必逐个重建。
     """
-    base = N.param_shapes(shape)
+    base = N.param_shapes(shape) if base is None else base
     total = 0
     for full in N.expand_targets(base, targets):
         s = base[full]
@@ -183,6 +191,7 @@ def load_registry(
     # 「这次的配方应该长什么样」由**配置**推出来，不读磁盘。
     want_specs = {s.label: s.to_dict() for s in C.zoo_specs_of(cfg)}
     want_train = C.zoo_recipe_of(cfg)
+    base_shapes = N.param_shapes(shape)
     for lab in labels:
         stem = out_dir / lab
         if not stem.with_suffix(".json").is_file():
@@ -234,7 +243,7 @@ def load_registry(
                 n_params=rec.n_params,
                 base_key=rec.base_key,
                 source=rec.source,
-                n_base_params_touched=n_base_params_touched(shape, rec.targets),
+                n_base_params_touched=n_base_params_touched(shape, rec.targets, base=base_shapes),
                 train=dict(rec.train if hasattr(rec, "train") else {}),
             )
         )
