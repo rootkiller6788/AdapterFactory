@@ -235,10 +235,13 @@ def graph_summary(
 
     n_pairs = comb(n_adapters, 2)
     rated = [c for c in conflicts if c.agree is not None]
+    # nodes() 每次都排序并返回新元组；摘要里要用三次，取一次快照。
+    nodes = graph.nodes()
+    edges = graph.edges()
     return {
-        "n_nodes": len(graph.nodes()),
-        "n_edges": len(graph.edges()),
-        "n_kinds": len({n.kind for n in graph.nodes()}),
+        "n_nodes": len(nodes),
+        "n_edges": len(edges),
+        "n_kinds": len({n.kind for n in nodes}),
         "is_acyclic": graph.is_acyclic(),
         "n_adapters": n_adapters,
         "n_pairs": n_pairs,
@@ -249,13 +252,13 @@ def graph_summary(
             None if not rated else sum(1 for c in rated if c.agree) / len(rated)
         ),
         "n_frontier": len(frontier),
-        "nodes_by_kind": _count_by_kind(graph),
+        "nodes_by_kind": _count_by_kind(nodes),
     }
 
 
-def _count_by_kind(graph: L.Lineage) -> dict[str, int]:
+def _count_by_kind(nodes: Iterable[Any]) -> dict[str, int]:
     out: dict[str, int] = {}
-    for n in graph.nodes():
+    for n in nodes:
         out[n.kind] = out.get(n.kind, 0) + 1
     return dict(sorted(out.items()))
 
