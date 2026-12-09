@@ -42,6 +42,7 @@ A: [rank, out_dim]        B: [in_dim, rank]        delta = scale · (B @ A)   # 
 
 from __future__ import annotations
 
+import functools
 import math
 import random
 from dataclasses import dataclass, replace
@@ -781,6 +782,24 @@ def embed(table: Any, ids: Sequence[int]) -> Tensor:
     return t
 
 
+@functools.lru_cache(maxsize=None)
+def _rope_table(
+    positions: tuple[int, ...], hd: int, base: float
+) -> tuple[tuple[tuple[float, float], ...], ...]:
+    """RoPE 的 cos/sin 表。
+
+    它只由 ``(positions, head_dim, base)`` 决定：一次前向里 q/k 每个头每层
+    共用同一张表，逐次重算是纯粹的重复劳动。缓存的是不可变元组，调用方
+    只读，因此与逐次构造逐位相同。
+    """
+    half = hd // 2
+    theta = [base ** (-2.0 * j / hd) for j in range(half)]
+    return tuple(
+        tuple((math.cos(float(p) * theta[j]), math.sin(float(p) * theta[j])) for j in range(half))
+        for p in positions
+    )
+
+
 def rope(x: Any, positions: Sequence[int], *, base: float = ROPE_BASE) -> Tensor:
     """把每个头内的通道两两配对做旋转。
 
@@ -807,10 +826,7 @@ def rope(x: Any, positions: Sequence[int], *, base: float = ROPE_BASE) -> Tensor
         raise ValueError(f"rope 的 positions 长度 {len(positions)} != 行数 {T}")
 
     half = hd // 2
-    theta = [base ** (-2.0 * j / hd) for j in range(half)]
-    table: list[list[tuple[float, float]]] = []
-    for p in positions:
-        table.append([(math.cos(float(p) * theta[j]), math.sin(float(p) * theta[j])) for j in range(half)])
+    table = _rope_table(tuple(positions), hd, base)
 
     out: list[list[float]] = []
     for i, row in enumerate(tx.data):
