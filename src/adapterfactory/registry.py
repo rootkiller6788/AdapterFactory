@@ -124,9 +124,11 @@ class Registry:
         """
         out: list[N.Adapter] = []
         for lab in labels:
-            if lab not in self.adapters:
-                raise KeyError(f"zoo 里没有 Adapter {lab!r}")
-            out.append(self.adapters[lab])
+            try:
+                out.append(self.adapters[lab])
+            except KeyError:
+                # 与「先 in 再取」同样的异常与文案，但只做一次哈希查找。
+                raise KeyError(f"zoo 里没有 Adapter {lab!r}") from None
         return out
 
     def summary_lines(self) -> list[str]:
