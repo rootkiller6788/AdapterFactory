@@ -334,8 +334,10 @@ def matmul(a: Any, b: Any) -> Tensor:
     m, k, n = len(A), len(B), len(B[0]) if B else 0
     if len(A[0]) != k:
         raise ValueError(f"matmul 形状不匹配：{ta.shape} × {tb.shape}")
+    # 内积调用在两层推导式里；绑成局部名，省掉每次的全局查找。
+    dot = _dot
     Bt = list(zip(*B))
-    out = [[_dot(row, col) for col in Bt] for row in A]
+    out = [[dot(row, col) for col in Bt] for row in A]
     _count("matmul", m * k * n)
     t = Tensor(out, prev=(ta, tb))
 
@@ -344,10 +346,10 @@ def matmul(a: Any, b: Any) -> Tensor:
             return
         G = t.grad
         if not ta._frozen:
-            _acc(ta, [[_dot(row, col) for col in B] for row in G])
+            _acc(ta, [[dot(row, col) for col in B] for row in G])
         if not tb._frozen:
             At, Gt = list(zip(*A)), list(zip(*G))
-            _acc(tb, [[_dot(row, col) for col in Gt] for row in At])
+            _acc(tb, [[dot(row, col) for col in Gt] for row in At])
 
     t._backward = _bw
     return t
