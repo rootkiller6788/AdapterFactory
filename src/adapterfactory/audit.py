@@ -118,6 +118,12 @@ DATA_SIDE_CALLS: tuple[str, ...] = ("build_train_set", "batch_order", "TrainSett
 #: 一被**导入**就说明这一侧越了界。
 FORBIDDEN_MODULES: tuple[str, ...] = ("produce",)
 
+#: 上面三组常量在每个模块的扫描里都要做集合运算；预先构造成 frozenset，
+#: 不要在每个调用点重复 ``set(...)``。
+_FORBIDDEN_CALLS = frozenset(FORBIDDEN_CALLS)
+_DATA_SIDE_CALLS = frozenset(DATA_SIDE_CALLS)
+_FORBIDDEN_MODULES = frozenset(FORBIDDEN_MODULES)
+
 
 def scan_tokens(source: str) -> list[tuple[int, str, int]]:
     """``tokenize`` 一遍，返回 ``[(token 类型, 字符串, 行号)]``。
@@ -174,9 +180,9 @@ def wall_findings(source: str, module: str) -> list[str]:
         # **解析失败必须报出来**，不能当成「没有违规」。一个解析不了的模块
         # 恰恰是最需要被看一眼的那个。
         return [f"{module}: ast 解析失败（{exc.msg} @ 行 {exc.lineno}）—— 「没扫到」不等于「干净」"]
-    for name in sorted(_called_names(tree) & set(FORBIDDEN_CALLS)):
+    for name in sorted(_called_names(tree) & _FORBIDDEN_CALLS):
         findings.append(f"{module}: 调用了训练入口 {name}() —— 流水线不做训练")
-    for name in sorted(_imported_modules(tree) & set(FORBIDDEN_MODULES)):
+    for name in sorted(_imported_modules(tree) & _FORBIDDEN_MODULES):
         findings.append(f"{module}: 导入了 {name} —— 那是架构墙的另一侧")
 
     # 第二路：token 层面。它抓的是 ast 看不到的写法（拼字符串造名字、
@@ -184,7 +190,7 @@ def wall_findings(source: str, module: str) -> list[str]:
     # 不查它是不是调用 —— 保守一侧更安全，而误报在下面被显式容忍。
     toks = scan_tokens(source)
     names = {s for t, s, _ in toks if t == tokenize.NAME}
-    for name in sorted(names & set(FORBIDDEN_CALLS)):
+    for name in sorted(names & _FORBIDDEN_CALLS):
         # ``backward`` 会在 ``net`` 的注释里出现，但注释不进 token 流；
         # 出现在流水线模块里的 ``backward`` 无论何种用法都值得看一眼。
         if name in ("backward", "zero_grad") and not any(
@@ -205,7 +211,7 @@ def data_side_findings(source: str, module: str) -> list[str]:
         tree = ast.parse(source)
     except SyntaxError:
         return []
-    hit = sorted(_called_names(tree) & set(DATA_SIDE_CALLS))
+    hit = sorted(_called_names(tree) & _DATA_SIDE_CALLS)
     return [f"{module}: {n}()" for n in hit]
 
 
@@ -225,13 +231,13 @@ def producer_importers(src_dir: Path | str) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for p in sorted(src.glob("*.py")):
         mod = p.stem
-        if mod in FORBIDDEN_MODULES:
+        if mod in _FORBIDDEN_MODULES:
             continue  # producer 自己不可能是「导入了 producer 的模块」
         try:
             tree = ast.parse(p.read_text(encoding="utf-8"))
         except SyntaxError:
             continue
-        hits = sorted(_imported_modules(tree) & set(FORBIDDEN_MODULES))
+        hits = sorted(_imported_modules(tree) & _FORBIDDEN_MODULES)
         if hits:
             out[mod] = hits
     return out
