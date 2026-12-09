@@ -260,8 +260,10 @@ def run_pipeline(
             progress(done, total, msg)
 
     # ---- 基座 ----
-    base_adj = E.measure(P.realize_base(weights, shape), eval_sets, shape, caps)
-    base_macs = E.macs_of(P.realize_base(weights, shape), mac_ids, shape)
+    # 同一个基座只构造一次：macs_of 用 use_cache=False，不会污染评测缓存。
+    base_rz = P.realize_base(weights, shape)
+    base_adj = E.measure(base_rz, eval_sets, shape, caps)
+    base_macs = E.macs_of(base_rz, mac_ids, shape)
     # 基座成绩在整个 276 条循环里是常数：只取一次，别在每条组合里重建。
     base_acc = {c: base_adj.acc(c) for c in caps}
 
