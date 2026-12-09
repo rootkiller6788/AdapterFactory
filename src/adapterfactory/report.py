@@ -226,6 +226,9 @@ def _s3_matrix(result: PipelineResult) -> list[str]:
     pairs = [r for r in result.runs if r.method == "stack" and len(r.members) == 2]
     same = [r for r in pairs if _pair_capability(r) is not None]
     cross = [r for r in pairs if _pair_capability(r) is None]
+    # 下面每个对子都要查两个成员的 size-1 成绩。逐对线性扫 276 条运行是
+    # O(对数 × 运行数)，建一次索引即可。
+    by_key = {(r.method, tuple(r.members)): r for r in result.runs}
 
     L.append(f"### 同能力对（{len(same)} 个：都在解同一个能力，边际收益必然递减）")
     L.append("")
@@ -233,10 +236,10 @@ def _s3_matrix(result: PipelineResult) -> list[str]:
     for r in same:
         cap = _pair_capability(r) or ""
         m = r.metrics.get(cap)
-        ga = [x.metrics[cap].gain for x in result.runs
-              if x.method == "stack" and x.members == [r.members[0]] and cap in x.metrics]
-        gb = [x.metrics[cap].gain for x in result.runs
-              if x.method == "stack" and x.members == [r.members[1]] and cap in x.metrics]
+        run_a = by_key.get(("stack", (r.members[0],)))
+        run_b = by_key.get(("stack", (r.members[1],)))
+        ga = [run_a.metrics[cap].gain] if run_a is not None and cap in run_a.metrics else []
+        gb = [run_b.metrics[cap].gain] if run_b is not None and cap in run_b.metrics else []
         gsum = (ga[0] if ga else None) + (gb[0] if gb else None) if ga and gb else None
         rows.append(
             [
@@ -267,8 +270,8 @@ def _s3_matrix(result: PipelineResult) -> list[str]:
     for r in cross:
         cap = r.members[0].rsplit("-", 1)[0]
         m = r.metrics.get(cap)
-        ga = [x.metrics[cap].gain for x in result.runs
-              if x.method == "stack" and x.members == [r.members[0]] and cap in x.metrics]
+        solo = by_key.get(("stack", (r.members[0],)))
+        ga = [solo.metrics[cap].gain] if solo is not None and cap in solo.metrics else []
         rows.append(
             [
                 "+".join(r.members), cap,
