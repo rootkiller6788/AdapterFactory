@@ -318,12 +318,14 @@ def predictor_table(preds: Sequence[Predictors], edges: Sequence[ConflictEdge]) 
         if len(pair) < 3:
             stats.append({"name": name, "n": len(pair), "pearson": None, "spearman": None})
             continue
+        xs_pair = [x for x, _ in pair]
+        ys_pair = [y for _, y in pair]
         stats.append(
             {
                 "name": name,
                 "n": len(pair),
-                "pearson": _pearson([x for x, _ in pair], [y for _, y in pair]),
-                "spearman": _spearman([x for x, _ in pair], [y for _, y in pair]),
+                "pearson": _pearson(xs_pair, ys_pair),
+                "spearman": _spearman(xs_pair, ys_pair),
             }
         )
     rows.append({"_predictor_stats": stats})
