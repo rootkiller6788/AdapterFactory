@@ -303,15 +303,17 @@ def predictor_table(preds: Sequence[Predictors], edges: Sequence[ConflictEdge]) 
     """
     if len(preds) != len(edges):
         raise ValueError(f"预测 {len(preds)} 条与冲突边 {len(edges)} 条不等")
-    rows: list[dict[str, Any]] = []
-    for p, e in zip(preds, edges):
-        rows.append({**p.to_dict(), "interference": e.interference})
+    # to_dict 每次都会重建一个 9 键字典：先算一次，逐对明细与候选统计共用。
+    pred_dicts = [p.to_dict() for p in preds]
+    rows: list[dict[str, Any]] = [
+        {**d, "interference": e.interference} for d, e in zip(pred_dicts, edges)
+    ]
 
     cands = ("cos", "sign_rate", "expansion", "overlap_ab", "overlap_ba", "norm_ratio")
     obs = [e.interference for e in edges]
     stats: list[dict[str, Any]] = []
     for name in cands:
-        xs = [p.to_dict()[name] for p in preds]
+        xs = [d[name] for d in pred_dicts]
         pair = [(x, y) for x, y in zip(xs, obs) if x is not None]
         if len(pair) < 3:
             stats.append({"name": name, "n": len(pair), "pearson": None, "spearman": None})
