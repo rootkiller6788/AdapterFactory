@@ -103,17 +103,18 @@ def _norm_and_overlap(
     sa = 0.0
     sb = 0.0
     sab = 0.0
-    common_sq_a = 0.0
-    common_sq_b = 0.0
     for k in sorted(set(da) & set(db)):
         for ra, rb in zip(da[k], db[k]):
             for x, y in zip(ra, rb):
-                sa += x * x
-                sb += y * y
-                sab += (x + y) * (x + y)
-                common_sq_a += x * x
-                common_sq_b += y * y
-    return sa, sb, sab, common_sq_a, common_sq_b
+                xx = x * x
+                yy = y * y
+                s = x + y
+                sa += xx
+                sb += yy
+                sab += s * s
+    # 循环本来就只在共同挂点上跑，所以「共同部分」与全量是同一组累加：
+    # common_sq_a/b 与 sa/sb 逐位相同，不必维护第二对累加器。
+    return sa, sb, sab, sa, sb
 
 
 def _total_sq(d: Mapping[str, list[list[float]]], keys: Sequence[str]) -> float:
