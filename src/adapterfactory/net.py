@@ -1193,6 +1193,8 @@ def forward(
     x = embed(_as_tensor(weights[EMB]), ids)
     mask = causal_mask(len(ids))
     extra = extra or {}
+    # 缩放系数只由 head_dim 决定：每层每个头重算一次 sqrt 是纯重复。
+    attn_scale = 1.0 / math.sqrt(float(shape.head_dim))
 
     for i in range(shape.n_layers):
         p = f"layers.{i}."
@@ -1207,7 +1209,7 @@ def forward(
             kr = rope(ki, pos)
             scores = matmul(qr, transpose(kr))
             _count("attn_scale", len(scores.data) * len(scores.data[0]))
-            scaled = scale(scores, 1.0 / math.sqrt(float(shape.head_dim)))
+            scaled = scale(scores, attn_scale)
             probs = softmax_rows(add(scaled, mask))
             outs.append(matmul(probs, vi))
         attn = _linear_add(_merge_heads(outs), weights[p + "o_proj"], extra.get(p + "o_proj"), shape, mixer, p + "o_proj")
